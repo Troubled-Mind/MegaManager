@@ -792,12 +792,12 @@ async function addNewAccounts(parsedData) {
   btn.disabled = true;
 
   try {
-    // Only drop the first row if it isn't itself a valid email,password pair -
-    // CSVs may or may not include a header row, and the backend expects every
-    // remaining row to be real data.
-    const firstCol = (parsedData[0] || "").split(",")[0]?.trim() || "";
-    const looksLikeHeader = parsedData.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(firstCol);
-    const rows = looksLikeHeader ? parsedData.slice(1) : parsedData;
+    // Strip any leading non-data rows (sheet name, header, or both).
+    // Google Sheets exports sometimes prepend the sheet name before the
+    // Email/Password header, giving two non-email leading rows.
+    const isDataRow = (row) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((row || "").split(",")[0]?.trim() || "");
+    let rows = [...parsedData];
+    while (rows.length > 0 && !isDataRow(rows[0])) rows = rows.slice(1);
 
     showRegistrationProgress(`Importing ${rows.length} accounts from CSV...`, 20, `0 / ${rows.length}`);
 
@@ -1214,7 +1214,7 @@ async function updateAccountPassword() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        command: "account:update_password",
+        command: "account_update_password",
         args: `${updatePasswordTargetId}:${newPassword}`
       }),
     });
@@ -1250,7 +1250,7 @@ async function debugQuota(accountId, email) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        command: "account:quota_debug",
+        command: "account_quota_debug",
         args: String(accountId)
       }),
     });
@@ -1302,7 +1302,7 @@ async function emptyTrash(accountId, email) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        command: "account:empty_trash",
+        command: "account_empty_trash",
         args: String(accountId)
       }),
     });
