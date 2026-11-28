@@ -1,5 +1,53 @@
+import csv
+import re
+
 from database import get_db
 from models import MegaAccount
+
+EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+def _parse_row(row):
+    """Parse one CSV line into fields, respecting quotes/commas like Sheets exports."""
+    try:
+        return next(csv.reader([row]))
+    except Exception:
+        return None
+
+
+def _looks_like_email(value):
+    return bool(EMAIL_RE.match((value or "").strip()))
+
+
+def _extract_credentials(parts):
+    """Pick the email/password out of a row regardless of column order or extra columns.
+
+    Google Sheets (and other spreadsheet) exports may include extra columns,
+    reorder email/password, or quote fields containing commas/quotes. This
+    looks for the field that is actually an email address and treats the
+    remaining non-empty field as the password instead of assuming a fixed
+    column order.
+    """
+    cleaned = [p.strip().strip('"').strip() for p in parts if p is not None]
+    cleaned = [p for p in cleaned if p != ""]
+
+    if len(cleaned) < 2:
+        return None
+
+    email_idx = next((i for i, p in enumerate(cleaned) if _looks_like_email(p)), None)
+    if email_idx is None:
+        return None
+
+    email = cleaned[email_idx]
+    remaining = [p for i, p in enumerate(cleaned) if i != email_idx]
+    if not remaining:
+        return None
+
+    # Prefer a remaining field that isn't itself an email (in case of extra
+    # columns like name/notes); otherwise just take the first remaining field.
+    password = next((p for p in remaining if not _looks_like_email(p)), remaining[0])
+    return email, password
+
 
 def run(args=None):
     try:
@@ -10,13 +58,19 @@ def run(args=None):
             account_ids = []
 
             for row in args:
-                parts = row.strip().split(',')
-                if len(parts) != 2:
+                if not row or not row.strip():
+                    continue
+
+                parts = _parse_row(row)
+                if parts is None:
                     print(f"Invalid row format: {row}")
                     continue
-                email, password = parts
-                email = email.strip()
-                password = password.strip()
+
+                credentials = _extract_credentials(parts)
+                if credentials is None:
+                    print(f"Could not detect email/password in row: {row}")
+                    continue
+                email, password = credentials
 
                 account = db.query(MegaAccount).filter(MegaAccount.email == email).first()
                 if account:
