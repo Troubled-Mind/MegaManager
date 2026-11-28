@@ -518,8 +518,9 @@ function buildCloudStatusHtml(file) {
     // Cloud has *something* recorded, but it doesn't match local - a
     // partial/stale upload, not a real sync. Distinct from "Unmeasured"
     // (which means we don't know yet) and from "Synced" (which means it
-    // actually matches).
-    return `<span class="badge-cloud"${clickableAttrs} title="Local: ${formatBytes(localSize)} · Cloud: ${formatBytes(cloudSize)} - sizes don't match"><i class="fas fa-triangle-exclamation me-1"></i> Mismatch</span>`;
+    // actually matches).  Clicking triggers a selective re-sync.
+    const mismatchAttrs = `style="cursor: pointer;" title="Local: ${formatBytes(localSize)} · Cloud: ${formatBytes(cloudSize)} — click to re-sync changed files" onclick="handleMismatchClick(${file.id}, '${file.l_folder_name || file.m_folder_name}')"`;
+    return `<span class="badge-cloud" ${mismatchAttrs}><i class="fas fa-triangle-exclamation me-1"></i> Mismatch</span>`;
   }
 
   if (hasCloudSize) {
@@ -630,6 +631,29 @@ function handleCloudStatusClick(fileId, folderName, email) {
   } else {
     showToast(`File #${fileId} is not uploaded to any cloud account`, "bg-warning");
   }
+}
+
+function handleMismatchClick(fileId, folderName) {
+  showToast(`Re-syncing file #${fileId}…`, "bg-info");
+
+  fetch("/run-command", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ command: `transfer_resync:${fileId}` }),
+  })
+    .then((res) => res.json())
+    .then((data) => {
+      if (data.status === 200) {
+        showToast(data.message || `Re-sync complete for #${fileId}`, "bg-success");
+        fetchFileDetails(fileId);
+      } else {
+        showToast(data.message || `Re-sync failed for #${fileId}`, "bg-danger");
+      }
+    })
+    .catch((err) => {
+      console.error("Re-sync error:", err);
+      showToast("Re-sync failed due to network error.", "bg-danger");
+    });
 }
 
 function renderFilesTable(files) {

@@ -813,20 +813,30 @@ async function addNewAccounts(parsedData) {
     });
 
     const data = await res.json();
-    const ids = data.account_ids || [];
-    const total = ids.length;
+    const ids     = data.account_ids || [];
+    const total   = ids.length;
+    const skipped = data.skipped || 0;
+    const failed  = data.failed  || 0;
 
     loadAccountTable();
 
     for (let i = 0; i < total; i++) {
-      const id = ids[i];
+      const id  = ids[i];
       const pct = 20 + ((i + 1) / total) * 75;
       updateRegistrationProgress(pct, `${i + 1} / ${total}`, `Validating and refreshing imported account [${i + 1}/${total}]...`);
       await refreshAccount(id, { silent: true });
     }
 
-    updateRegistrationProgress(100, `${total} / ${total}`, `Successfully imported and verified ${total} accounts!`, true, false);
-    showToast(`${total} accounts imported successfully!`, "bg-success");
+    // Build an informative summary line.
+    const parts = [];
+    if (total   > 0) parts.push(`${total} imported`);
+    if (skipped > 0) parts.push(`${skipped} already in system`);
+    if (failed  > 0) parts.push(`${failed} could not be parsed`);
+    const summary = parts.length ? parts.join(", ") : "nothing to import";
+
+    const allOk = failed === 0;
+    updateRegistrationProgress(100, `${total} / ${total + skipped}`, summary, allOk, !allOk);
+    showToast(summary, total > 0 ? "bg-success" : skipped > 0 ? "bg-warning" : "bg-danger");
     loadAccountTable();
     hideRegistrationProgress(4000);
   } catch (err) {
@@ -842,7 +852,7 @@ async function addNewAccounts(parsedData) {
 }
 
 function parseCSV(csvData) {
-  const lines = csvData.split("\n");
+  const lines = csvData.split(/\r?\n/);
   const result = [];
 
   lines.forEach((line) => {

@@ -56,6 +56,8 @@ def run(args=None):
 
         with get_db() as db:
             account_ids = []
+            skipped = 0
+            failed  = 0
 
             for row in args:
                 if not row or not row.strip():
@@ -64,17 +66,20 @@ def run(args=None):
                 parts = _parse_row(row)
                 if parts is None:
                     print(f"Invalid row format: {row}")
+                    failed += 1
                     continue
 
                 credentials = _extract_credentials(parts)
                 if credentials is None:
                     print(f"Could not detect email/password in row: {row}")
+                    failed += 1
                     continue
                 email, password = credentials
 
                 account = db.query(MegaAccount).filter(MegaAccount.email == email).first()
                 if account:
                     print(f"Account already exists: {email}")
+                    skipped += 1
                     continue
                 else:
                     new_account = MegaAccount(email=email, password=password)
@@ -95,7 +100,9 @@ def run(args=None):
 
             return {
                 "status": 200,
-                "account_ids": account_ids
+                "account_ids": account_ids,
+                "skipped": skipped,
+                "failed": failed,
             }, 200
 
     except Exception as e:
