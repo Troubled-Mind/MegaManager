@@ -58,6 +58,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+
   // Export all accounts as CSV
   document.getElementById("exportAccountsBtn")?.addEventListener("click", exportAccountsCSV);
 
@@ -101,6 +102,25 @@ document.addEventListener("DOMContentLoaded", () => {
     applyAccountFilters();
   });
 });
+
+function setImportTab(tab) {
+  const isFile = tab === "file";
+  document.getElementById("importTabFile").className   = `btn btn-sm flex-fill fw-semibold py-2 rounded-2 shadow-0 ${isFile  ? "btn-primary" : "btn-link text-muted"}`;
+  document.getElementById("importTabManual").className = `btn btn-sm flex-fill fw-semibold py-2 rounded-2 shadow-0 ${!isFile ? "btn-primary" : "btn-link text-muted"}`;
+  document.getElementById("importPanelFile").classList.toggle("d-none",    !isFile);
+  document.getElementById("importPanelManual").classList.toggle("d-none",   isFile);
+}
+
+async function submitManualImport() {
+  const email    = (document.getElementById("manualEmail")?.value    || "").trim();
+  const password = (document.getElementById("manualPassword")?.value || "").trim();
+  if (!email || !password) { showToast("Email and password are required.", "bg-warning"); return; }
+  const modal = mdb.Modal.getInstance(document.getElementById("fileUploadModal"));
+  if (modal) modal.hide();
+  await addNewAccounts([`${email},${password}`]);
+  document.getElementById("manualEmail").value    = "";
+  document.getElementById("manualPassword").value = "";
+}
 
 function formatDate(isoString) {
   if (!isoString) return "-";

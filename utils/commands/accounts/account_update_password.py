@@ -42,9 +42,14 @@ def run(args=None):
         
         old_email = account.email
         account.password = new_password.strip()
-        session.add(account)
         session.commit()
-        
+
+        try:
+            from utils.rclone_config import add_or_update_account
+            add_or_update_account(account_id, old_email, new_password.strip())
+        except Exception as e:
+            print(f"WARNING rclone config update failed for {old_email}: {e}")
+
         print(f"Updated password for account {old_email} (ID: {account_id})")
         
         return {
